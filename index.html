@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>Agent Hub v2</title>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root { --primary: #4f46e5; --primary-light: #eef2ff; --primary-dark: #3730a3; --success: #059669; --warning: #d97706; --danger: #dc2626; --bg: #f8fafc; --surface: #ffffff; --text: #1e293b; --text-secondary: #64748b; --border: #e2e8f0; --pending-color: #f59e0b; }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Inter','Segoe UI','Helvetica Neue',sans-serif; background:var(--bg); min-height:100vh; color:var(--text); }
+    .app-container { max-width:1440px; margin:0 auto; padding:16px; }
+    .navbar { background:var(--surface); border-radius:12px; box-shadow:0 1px 3px rgba(0,0,0,0.08); margin-bottom:16px; padding:8px 16px; display:flex; align-items:center; justify-content:space-between; }
+    .navbar-brand { font-weight:700; font-size:18px; color:var(--primary); display:flex; align-items:center; gap:8px; }
+    .nav-tabs { display:flex; gap:4px; list-style:none; }
+    .nav-tab { padding:8px 16px; border-radius:8px; cursor:pointer; font-size:13px; font-weight:500; color:var(--text-secondary); transition:all .15s; border:none; background:none; }
+    .nav-tab:hover { background:var(--primary-light); color:var(--primary); }
+    .nav-tab.active { background:var(--primary); color:#fff; }
+    .pending-badge { background:var(--pending-color); color:#fff; border-radius:10px; padding:1px 7px; font-size:11px; font-weight:700; margin-left:4px; }
+    .header-card { background:var(--surface); padding:20px 24px; border-radius:12px; box-shadow:0 1px 3px rgba(0,0,0,0.08); margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; }
+    .header-card h1 { font-size:20px; font-weight:700; color:var(--text); }
+    .header-card p { font-size:13px; color:var(--text-secondary); margin-top:2px; }
+    .btn-primary-custom { background:var(--primary); color:#fff; border:none; padding:8px 20px; border-radius:8px; font-size:13px; font-weight:600; cursor:pointer; transition:all .15s; display:inline-flex; align-items:center; gap:6px; }
+    .btn-primary-custom:hover { background:var(--primary-dark); }
+    .btn-primary-custom:disabled { opacity:.6; cursor:not-allowed; }
+    .btn-primary-custom .spinner { display:none; width:14px; height:14px; border:2px solid rgba(255,255,255,.3); border-top-color:#fff; border-radius:50%; animation:spin .6s linear infinite; }
+    .btn-primary-custom.loading .spinner { display:inline-block; }
+    .btn-primary-custom.loading .btn-text { display:none; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    .btn-secondary-custom { background:var(--border); color:var(--text); border:none; padding:8px 20px; border-radius:8px; font-size:13px; font-weight:500; cursor:pointer; }
+    .btn-sm-custom { padding:4px 12px; font-size:12px; border-radius:6px; border:none; cursor:pointer; font-weight:500; transition:all .15s; }
+    .btn-approve { background:#dcfce7; color:#166534; }
+    .btn-approve:hover { background:#bbf7d0; }
+    .btn-reject { background:#fee2e2; color:#991b1b; }
+    .btn-reject:hover { background:#fecaca; }
+    .pipeline-container { display:flex; gap:12px; overflow-x:auto; padding:8px 0 16px; }
+    .pipeline-column { flex:0 0 280px; background:var(--surface); border-radius:12px; padding:16px; min-height:500px; box-shadow:0 1px 3px rgba(0,0,0,0.08); }
+    .column-header { font-weight:600; font-size:14px; margin-bottom:12px; padding-bottom:8px; border-bottom:2px solid var(--primary); color:var(--text); display:flex; justify-content:space-between; align-items:center; }
+    .column-header.ng { border-bottom-color:var(--danger); }
+    .column-header.pending { border-bottom-color:var(--pending-color); }
+    .col-count { background:var(--primary); color:#fff; border-radius:12px; padding:1px 8px; font-size:11px; font-weight:700; min-width:22px; text-align:center; }
+    .column-header.ng .col-count { background:var(--danger); }
+    .column-header.pending .col-count { background:var(--pending-color); }
+    .dropzone { min-height:400px; border:1.5px dashed var(--border); border-radius:8px; padding:8px; transition:all .2s; }
+    .dropzone.drag-over { background:var(--primary-light); border-color:var(--primary); }
+    .candidate-card { background:var(--surface); border-radius:10px; padding:12px; margin-bottom:8px; cursor:move; box-shadow:0 1px 2px rgba(0,0,0,0.06); transition:all .15s; border-left:3px solid var(--primary); border:1px solid var(--border); border-left:3px solid var(--primary); }
+    .candidate-card:hover { box-shadow:0 4px 12px rgba(0,0,0,0.1); transform:translateY(-1px); }
+    .candidate-card.dragging { opacity:.4; }
+    .candidate-card.pending-card { border-left-color:var(--pending-color); }
+    .candidate-card.source-indeed { border-left-color:#dc2626; }
+    .candidate-card.source-direct { border-left-color:#f59e0b; }
+    .candidate-card.source-hp { border-left-color:#059669; }
+    .candidate-card.source-other { border-left-color:#8b5cf6; }
+    .card-name { font-weight:600; font-size:14px; color:var(--text); }
+    .card-sub { font-size:12px; color:var(--text-secondary); margin-top:2px; }
+    .card-meta { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; font-size:11px; color:var(--text-secondary); }
+    .card-tag { background:var(--primary-light); color:var(--primary-dark); padding:1px 8px; border-radius:10px; font-size:11px; font-weight:500; }
+    .card-tag.indeed { background:#fef2f2; color:#dc2626; }
+    .card-tag.direct { background:#fffbeb; color:#d97706; }
+    .card-tag.hp { background:#ecfdf5; color:#059669; }
+    .card-days { font-size:10px; color:var(--text-secondary); margin-top:6px; }
+    .card-mail-badge { font-size:11px; color:var(--primary); margin-left:4px; }
+    .card-actions { display:flex; gap:4px; margin-top:8px; }
+    .modal-overlay { display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(15,23,42,0.5); z-index:1000; justify-content:center; align-items:center; opacity:0; transition:opacity .2s; }
+    .modal-overlay.active { display:flex; opacity:1; }
+    .modal-box { background:var(--surface); border-radius:14px; width:92%; max-width:620px; max-height:90vh; overflow-y:auto; box-shadow:0 20px 60px rgba(0,0,0,0.15); transform:scale(.95); transition:transform .2s; }
+    .modal-overlay.active .modal-box { transform:scale(1); }
+    .modal-box.wide { max-width:720px; }
+    .modal-head { padding:20px 24px; border-bottom:1px solid var(--border); }
+    .modal-head h2 { font-size:18px; font-weight:700; color:var(--text); }
+    .modal-bod { padding:20px 24px; }
+    .modal-foot { padding:12px 24px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:8px; }
+    .modal-foot.spread { justify-content:space-between; }
+    #emailModal { z-index:2000; }
+    #approveModal { z-index:2000; }
+    .form-group { margin-bottom:14px; }
+    .form-label { display:block; font-weight:600; font-size:12px; color:var(--text-secondary); margin-bottom:4px; text-transform:uppercase; letter-spacing:.5px; }
+    .form-input,.form-textarea,.form-select { width:100%; padding:8px 12px; border:1px solid var(--border); border-radius:8px; font-size:14px; color:var(--text); background:var(--surface); transition:border .15s; }
+    .form-input:focus,.form-textarea:focus,.form-select:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 3px rgba(79,70,229,0.1); }
+    .form-textarea { min-height:160px; resize:vertical; }
+    .form-value { font-size:14px; color:var(--text); padding:4px 0; }
+    section { display:none; }
+    section.active { display:block; }
+    .kpi-row { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px; }
+    .kpi-card { background:var(--surface); border-radius:12px; padding:16px 20px; box-shadow:0 1px 3px rgba(0,0,0,0.08); }
+    .kpi-label { font-size:12px; color:var(--text-secondary); font-weight:500; text-transform:uppercase; letter-spacing:.5px; }
+    .kpi-value { font-size:28px; font-weight:700; color:var(--text); margin-top:4px; }
+    .kpi-sub { font-size:12px; color:var(--text-secondary); margin-top:2px; }
+    .dashboard-section { background:var(--surface); border-radius:12px; padding:20px 24px; margin-bottom:16px; box-shadow:0 1px 3px rgba(0,0,0,0.08); }
+    .dashboard-title { font-size:16px; font-weight:700; margin-bottom:16px; color:var(--text); }
+    .stat-badge { display:inline-block; padding:2px 10px; border-radius:12px; font-size:12px; font-weight:600; }
+    .stat-badge.success { background:#dcfce7; color:#166534; }
+    .stat-badge.warning { background:#fef3c7; color:#92400e; }
+    .stat-badge.danger { background:#fee2e2; color:#991b1b; }
+    .stat-badge.neutral { background:#f1f5f9; color:#475569; }
+    .dashboard-table { font-size:13px; }
+    .dashboard-table th { background:#f8fafc; font-size:11px; font-weight:600; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.5px; border-bottom:1px solid var(--border); }
+    .dashboard-table td { border-bottom:1px solid var(--border); padding:8px; vertical-align:middle; }
+    .status-badge { display:inline-block; padding:2px 10px; border-radius:8px; font-size:12px; font-weight:600; color:#fff; }
+    .status-badge.open { background:var(--success); }
+    .status-badge.closed { background:var(--danger); }
+    .progress-bar-thin { height:4px; border-radius:2px; background:#f1f5f9; overflow:hidden; }
+    .progress-bar-thin .bar { height:100%; border-radius:2px; transition:width .3s; }
+    .chart-container { position:relative; height:280px; margin-bottom:16px; }
+    .chart-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
+    .roi-positive { color:var(--success); font-weight:600; }
+    .roi-negative { color:var(--danger); font-weight:600; }
+    .roi-neutral { color:var(--text-secondary); }
+    .email-thread { max-height:360px; overflow-y:auto; border:1px solid var(--border); border-radius:10px; padding:12px; }
+    .email-bubble { padding:10px 14px; border-radius:12px; margin-bottom:8px; max-width:85%; font-size:13px; line-height:1.5; }
+    .email-bubble.outbound { background:var(--primary); color:#fff; margin-left:auto; border-bottom-right-radius:4px; }
+    .email-bubble.inbound { background:#f1f5f9; color:var(--text); margin-right:auto; border-bottom-left-radius:4px; }
+    .email-bubble .email-meta { font-size:10px; opacity:.7; margin-bottom:3px; }
+    .email-bubble .email-subject { font-weight:600; margin-bottom:3px; font-size:13px; }
+    .email-bubble .email-body-preview { white-space:pre-wrap; font-size:12px; max-height:80px; overflow:hidden; }
+    .email-bubble .email-toggle { font-size:10px; cursor:pointer; text-decoration:underline; margin-top:3px; display:inline-block; }
+    .email-bubble.outbound .email-toggle { color:rgba(255,255,255,.7); }
+    .email-empty { text-align:center; color:var(--text-secondary); padding:24px; font-size:13px; }
+    .notification-bar { background:#fefce8; border:1px solid #fde047; border-radius:10px; padding:14px 20px; margin-bottom:16px; }
+    .toast-container { position:fixed; top:20px; right:20px; z-index:9000; display:flex; flex-direction:column; gap:8px; }
+    .toast { padding:12px 20px; border-radius:10px; color:#fff; font-size:13px; font-weight:500; box-shadow:0 4px 12px rgba(0,0,0,0.15); transform:translateX(120%); transition:transform .3s; min-width:240px; }
+    .toast.show { transform:translateX(0); }
+    .toast.success { background:var(--success); }
+    .toast.error { background:var(--danger); }
+    .toast.info { background:var(--primary); }
+    .source-company-group { display:none; }
+    .source-company-group.visible { display:block; }
+    .filter-bar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+    .filter-btn { padding:4px 12px; border-radius:16px; font-size:12px; font-weight:500; border:1px solid var(--border); background:var(--surface); color:var(--text-secondary); cursor:pointer; transition:all .15s; }
+    .filter-btn.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+    .loading-overlay { position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(248,250,252,.9); z-index:9999; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:12px; }
+    .loading-spinner { width:32px; height:32px; border:3px solid var(--border); border-top-color:var(--primary); border-radius:50%; animation:spin .8s linear infinite; }
+    @media(max-width:768px) { .pipeline-column{flex:0 0 260px;} .modal-box{width:96%;} .chart-row{grid-template-columns:1fr;} .kpi-row{grid-template-columns:repeat(2,1fr);} }
+  </style>
+</head>
+<body>
+  <div id="loadingOverlay" class="loading-overlay"><div class="loading-spinner"></div><span style="font-size:14px;color:var(--text-secondary);">読み込み中...</span></div>
+  <div class="toast-container" id="toastContainer"></div>
+  <div class="app-container">
+    <nav class="navbar">
+      <div class="navbar-brand">Agent Hub v2</div>
+      <div class="nav-tabs" id="navTabs">
+        <button class="nav-tab active" onclick="navigateTo('pipeline')">パイプライン<span id="pendingNavBadge" class="pending-badge" style="display:none;">0</span></button>
+        <button class="nav-tab" onclick="navigateTo('dashboard')">ダッシュボード</button>
+        <button class="nav-tab" onclick="navigateTo('master')">マスター管理</button>
+      </div>
+    </nav>
+
+    <section id="pipeline-section" class="active">
+      <div class="header-card">
+        <div><h1>採用パイプライン</h1><p>候補者をドラッグ&ドロップで管理</p></div>
+        <button class="btn-primary-custom" onclick="showAddCandidateModal()"><span class="btn-text">+ 新規候補者</span></button>
+      </div>
+      <div class="filter-bar" id="filterBar">
+        <button class="filter-btn active" data-filter="all" onclick="setFilter('all',this)">すべて</button>
+        <button class="filter-btn" data-filter="agent" onclick="setFilter('agent',this)">人材紹介</button>
+        <button class="filter-btn" data-filter="indeed" onclick="setFilter('indeed',this)">Indeed</button>
+        <button class="filter-btn" data-filter="direct" onclick="setFilter('direct',this)">他媒体</button>
+        <button class="filter-btn" data-filter="hp" onclick="setFilter('hp',this)">自社HP</button>
+      </div>
+      <div class="pipeline-container" id="pipelineContainer"></div>
+    </section>
+
+    <section id="dashboard-section">
+      <div class="header-card"><div><h1>採用ダッシュボード</h1><p>パフォーマンス集計</p></div></div>
+      <div class="kpi-row" id="kpiRow"></div>
+      <div class="dashboard-section"><h3 class="dashboard-title">流入経路別パフォーマンス</h3><div class="chart-row"><div class="chart-container"><canvas id="sourceTypeBarChart"></canvas></div><div class="chart-container"><canvas id="sourceTypePieChart"></canvas></div></div><div class="table-responsive"><table class="table dashboard-table"><thead><tr><th>流入経路</th><th class="text-center">応募</th><th class="text-center">書類通過</th><th class="text-center">面接</th><th class="text-center">内定</th><th>書類通過率</th><th>内定率</th></tr></thead><tbody id="source-type-body"></tbody></table></div></div>
+      <div class="dashboard-section"><h3 class="dashboard-title">紹介会社ROI</h3><div class="chart-container" style="height:320px;"><canvas id="agentRoiChart"></canvas></div><div class="table-responsive"><table class="table dashboard-table"><thead><tr><th>紹介会社</th><th class="text-center">推薦</th><th class="text-center">内定</th><th>内定率</th><th>手数料</th><th>種別</th><th>コスパ</th></tr></thead><tbody id="agent-roi-body"></tbody></table></div></div>
+      <div class="dashboard-section"><h3 class="dashboard-title">エージェント実績</h3><div class="table-responsive"><table class="table dashboard-table"><thead><tr><th>名前</th><th class="text-center">推薦</th><th class="text-center">通過</th><th class="text-center">面接</th><th class="text-center">内定</th><th>通過率</th><th>面接通過率</th></tr></thead><tbody id="agent-performance-body"></tbody></table></div></div>
+      <div class="dashboard-section"><h3 class="dashboard-title">求人別サマリー</h3><div class="table-responsive"><table class="table dashboard-table"><thead><tr><th>求人名</th><th>部門</th><th class="text-center">応募</th><th class="text-center">通過</th><th class="text-center">面接</th><th class="text-center">内定</th><th>進捗</th></tr></thead><tbody id="job-summary-body"></tbody></table></div></div>
+    </section>
+
+    <section id="master-section">
+      <div class="header-card"><div><h1>マスター管理</h1><p>エージェント・求人データの登録と編集</p></div></div>
+      <div class="notification-bar">
+        <strong style="font-size:13px;">通知先メールアドレス</strong>
+        <p style="font-size:12px;color:var(--text-secondary);margin:4px 0 8px;">返信がこのアドレスに届きます</p>
+        <div style="display:flex;gap:8px;"><input type="email" id="notificationEmail" class="form-input" style="max-width:360px;" placeholder="recruit@hr-force.co.jp"><button class="btn-primary-custom" onclick="saveNotificationEmail()"><span class="btn-text">保存</span><span class="spinner"></span></button></div>
+      </div>
+      <div class="row g-3">
+        <div class="col-md-6"><div class="dashboard-section"><h3 class="dashboard-title">エージェント登録</h3><div class="form-group"><label class="form-label">名前</label><input type="text" id="agentName" class="form-input" placeholder="田中エージェント"></div><div class="form-group"><label class="form-label">メール</label><input type="email" id="agentEmail" class="form-input" placeholder="agent@example.com"></div><button class="btn-primary-custom" onclick="registerNewAgent()"><span class="btn-text">登録</span><span class="spinner"></span></button></div></div>
+        <div class="col-md-6"><div class="dashboard-section"><h3 class="dashboard-title">求人登録</h3><div class="form-group"><label class="form-label">タイトル</label><input type="text" id="jobTitle" class="form-input" placeholder="フロントエンドエンジニア"></div><div class="form-group"><label class="form-label">部門</label><input type="text" id="jobDept" class="form-input" placeholder="開発部"></div><div class="form-group"><label class="form-label">目標人数</label><input type="number" id="jobTarget" class="form-input" min="1" placeholder="3"></div><div class="form-group"><label class="form-label">URL</label><input type="url" id="jobUrl" class="form-input" placeholder="https://..."></div><button class="btn-primary-custom" onclick="registerNewJob()"><span class="btn-text">登録</span><span class="spinner"></span></button></div></div>
+      </div>
+      <div class="dashboard-section" style="margin-top:16px;"><h3 class="dashboard-title">契約・手数料管理</h3><table class="table dashboard-table"><thead><tr><th>紹介会社</th><th>種別</th><th>手数料</th><th>支払条件</th><th>備考</th><th></th></tr></thead><tbody id="contractListTable"></tbody></table></div>
+      <div class="dashboard-section" style="margin-top:16px;"><h3 class="dashboard-title">求人一覧</h3><table class="table dashboard-table"><thead><tr><th>求人名</th><th>部門</th><th>目標</th><th>URL</th><th>操作</th></tr></thead><tbody id="jobListTable"></tbody></table></div>
+    </section>
+  </div>
+
+  <!-- メールモーダル -->
+  <div class="modal-overlay" id="emailModal"><div class="modal-box"><div class="modal-head"><h2 id="emailModalTitle">メール送信</h2></div><div class="modal-bod"><div class="form-group"><label class="form-label">送信先</label><input type="email" id="emailTo" class="form-input"></div><div class="form-group" id="emailCcGroup" style="display:none;"><label class="form-label">CC</label><div class="form-value" id="emailCc">-</div></div><div class="form-group"><label class="form-label">宛名</label><div class="form-value" id="emailAgent">-</div></div><div class="form-group"><label class="form-label">件名</label><input type="text" id="emailSubject" class="form-input"></div><div class="form-group"><label class="form-label">本文</label><textarea id="emailBody" class="form-textarea"></textarea></div><input type="hidden" id="emailCandidateId"></div><div class="modal-foot"><button class="btn-secondary-custom" onclick="closeModal('emailModal')">キャンセル</button><button class="btn-primary-custom" id="sendBtn"><span class="btn-text">送信</span><span class="spinner"></span></button></div></div></div>
+
+  <!-- 一斉通知モーダル -->
+  <div class="modal-overlay" id="bulkEmailModal"><div class="modal-box"><div class="modal-head"><h2>一斉通知</h2></div><div class="modal-bod"><div class="form-group"><label class="form-label">送信先</label><div style="border:1px solid var(--border);border-radius:8px;padding:8px;max-height:120px;overflow-y:auto;"><label style="display:block;margin:4px 0;font-size:13px;"><input type="checkbox" id="selectAllAgents" onchange="document.querySelectorAll('.agent-checkbox').forEach(cb=>cb.checked=this.checked)"> <strong>すべて</strong></label><div id="agentCheckboxList"></div></div></div><div class="form-group"><label class="form-label">件名</label><input type="text" id="bulkEmailSubject" class="form-input"></div><div class="form-group"><label class="form-label">本文</label><textarea id="bulkEmailBody" class="form-textarea"></textarea></div></div><div class="modal-foot"><button class="btn-secondary-custom" onclick="closeModal('bulkEmailModal')">キャンセル</button><button class="btn-primary-custom" onclick="sendBulkNotification()"><span class="btn-text">送信</span><span class="spinner"></span></button></div></div></div>
+
+  <!-- 候補者登録モーダル -->
+  <div class="modal-overlay" id="addCandidateModal"><div class="modal-box"><div class="modal-head"><h2>新規候補者を登録</h2></div><div class="modal-bod">
+    <div class="form-group"><label class="form-label">候補者名 *</label><input type="text" id="newName" class="form-input" placeholder="山田太郎"></div>
+    <div class="form-group"><label class="form-label">年齢 *</label><input type="number" id="newAge" class="form-input" min="18" max="100" placeholder="30"></div>
+    <div class="form-group"><label class="form-label">メール</label><input type="email" id="newEmail" class="form-input" placeholder="yamada@example.com"></div>
+    <div class="form-group"><label class="form-label">電話番号</label><input type="tel" id="newPhone" class="form-input" placeholder="090-1234-5678"></div>
+    <div class="form-group"><label class="form-label">応募求人 *</label><select id="newJob" class="form-input"></select></div>
+    <div class="form-group"><label class="form-label">流入経路 *</label><select id="newSourceType" class="form-input" onchange="handleSourceTypeChange(this.value)"><option value="agent">人材紹介</option><option value="indeed">Indeed</option><option value="direct">他媒体</option><option value="hp">自社HP</option><option value="other">その他</option></select></div>
+    <div class="form-group" id="agentSelectGroup"><label class="form-label">エージェント *</label><select id="newAgentSelect" class="form-input"></select></div>
+    <div class="form-group source-company-group" id="sourceCompanyGroup"><label class="form-label">流入元名称</label><input type="text" id="newSourceCompany" class="form-input"></div>
+    <div class="form-group"><label class="form-label">備考</label><textarea id="newNotes" class="form-input" style="min-height:60px;"></textarea></div>
+  </div><div class="modal-foot"><button class="btn-secondary-custom" onclick="closeModal('addCandidateModal')">キャンセル</button><button class="btn-primary-custom" onclick="registerNewCandidate()"><span class="btn-text">登録</span><span class="spinner"></span></button></div></div></div>
+
+  <!-- 承認モーダル (A6) -->
+  <div class="modal-overlay" id="approveModal"><div class="modal-box" style="max-width:440px;"><div class="modal-head"><h2>候補者を承認</h2></div><div class="modal-bod">
+    <div class="form-group"><label class="form-label">候補者</label><div class="form-value" id="approveNameDisplay">-</div></div>
+    <div class="form-group"><label class="form-label">応募求人を選択 *</label><select id="approveJobSelect" class="form-input"></select></div>
+    <input type="hidden" id="approveCandidateId">
+  </div><div class="modal-foot"><button class="btn-secondary-custom" onclick="closeModal('approveModal')">キャンセル</button><button class="btn-primary-custom" onclick="doApproveWithJob()"><span class="btn-text">承認する</span><span class="spinner"></span></button></div></div></div>
+
+  <!-- 求人編集モーダル -->
+  <div class="modal-overlay" id="editJobModal"><div class="modal-box"><div class="modal-head"><h2>求人編集</h2></div><div class="modal-bod"><input type="hidden" id="editJobId"><div class="form-group"><label class="form-label">タイトル</label><input type="text" id="editJobTitle" class="form-input"></div><div class="form-group"><label class="form-label">部門</label><input type="text" id="editJobDept" class="form-input"></div><div class="form-group"><label class="form-label">目標人数</label><input type="number" id="editJobTarget" class="form-input" min="1"></div><div class="form-group"><label class="form-label">URL</label><input type="url" id="editJobUrl" class="form-input"></div></div><div class="modal-foot"><button class="btn-secondary-custom" onclick="closeModal('editJobModal')">キャンセル</button><button class="btn-primary-custom" onclick="saveEditedJob()"><span class="btn-text">保存</span><span class="spinner"></span></button></div></div></div>
+
+  <!-- 契約編集モーダル -->
+  <div class="modal-overlay" id="editContractModal"><div class="modal-box"><div class="modal-head"><h2>契約・手数料</h2></div><div class="modal-bod"><input type="hidden" id="editContractAgentId"><div class="form-group"><label class="form-label">紹介会社</label><div class="form-value" id="editContractAgentName">-</div></div><div class="form-group"><label class="form-label">種別</label><select id="editContractFeeType" class="form-input"><option value="percent">成功報酬(%)</option><option value="fixed">固定額</option><option value="retainer">リテーナー</option></select></div><div class="form-group"><label class="form-label">手数料率(%)</label><input type="number" id="editContractFeeRate" class="form-input" step="0.1" placeholder="35"></div><div class="form-group"><label class="form-label">固定額(万円)</label><input type="number" id="editContractFeeFixed" class="form-input" placeholder="100"></div><div class="form-group"><label class="form-label">支払条件</label><input type="text" id="editContractPaymentTerms" class="form-input" placeholder="入社後30日以内"></div><div class="form-group"><label class="form-label">備考</label><textarea id="editContractNotes" class="form-input" style="min-height:50px;"></textarea></div></div><div class="modal-foot"><button class="btn-secondary-custom" onclick="closeModal('editContractModal')">キャンセル</button><button class="btn-primary-custom" onclick="saveContract()"><span class="btn-text">保存</span><span class="spinner"></span></button></div></div></div>
+
+  <!-- 候補者詳細モーダル (A5: 編集対応) -->
+  <div class="modal-overlay" id="candidateDetailModal"><div class="modal-box wide"><div class="modal-head"><h2>候補者詳細</h2></div><div class="modal-bod">
+    <div class="row g-2">
+      <div class="col-md-6"><div class="form-group"><label class="form-label">候補者名</label><input type="text" id="detailName" class="form-input"></div></div>
+      <div class="col-md-3"><div class="form-group"><label class="form-label">年齢</label><input type="number" id="detailAge" class="form-input"></div></div>
+      <div class="col-md-3"><div class="form-group"><label class="form-label">流入経路</label><div class="form-value" id="detailSource">-</div></div></div>
+    </div>
+    <div class="row g-2">
+      <div class="col-md-6"><div class="form-group"><label class="form-label">メール</label><input type="email" id="detailEmail" class="form-input"></div></div>
+      <div class="col-md-6"><div class="form-group"><label class="form-label">電話</label><input type="tel" id="detailPhone" class="form-input"></div></div>
+    </div>
+    <div class="row g-2">
+      <div class="col-md-6"><div class="form-group"><label class="form-label">応募求人</label><select id="detailJob" class="form-input"></select></div></div>
+      <div class="col-md-6"><div class="form-group"><label class="form-label">エージェント/流入元</label><div class="form-value" id="detailAgent">-</div></div></div>
+    </div>
+    <div class="form-group"><label class="form-label">備考</label><textarea id="detailNotes" class="form-input" style="min-height:50px;"></textarea></div>
+    <div class="form-group"><label class="form-label">添付</label><div id="detailResumeLinks" class="form-value">-</div></div>
+    <div class="form-group"><label class="form-label">UUID</label><div class="form-value" id="detailUuid" style="font-size:11px;color:var(--text-secondary);">-</div></div>
+    <div class="form-group">
+      <label class="form-label">メールやりとり <button class="btn-sm-custom btn-approve" onclick="composeFromDetail()" style="margin-left:8px;">新規メール</button><button class="btn-sm-custom" onclick="refreshEmails()" style="margin-left:4px;background:#f1f5f9;">更新</button></label>
+      <div id="emailThread" class="email-thread"><div class="email-empty">読み込み中...</div></div>
+    </div>
+    <div class="form-group"><label class="form-label">元の推薦メール</label><pre id="detailOriginalEmail" style="white-space:pre-wrap;max-height:160px;overflow:auto;font-size:12px;background:#f8fafc;padding:10px;border-radius:8px;border:1px solid var(--border);"></pre></div>
+    <input type="hidden" id="detailCandidateId">
+  </div><div class="modal-foot spread"><button class="btn-sm-custom btn-reject" onclick="doDeleteCandidate()" style="padding:8px 16px;">削除</button><div style="display:flex;gap:8px;"><button class="btn-secondary-custom" onclick="closeModal('candidateDetailModal')">閉じる</button><button class="btn-primary-custom" onclick="saveCandidateDetails()"><span class="btn-text">保存</span><span class="spinner"></span></button></div></div></div></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const db={candidates:new Map(),jobs:[],agents:[],pipelineSteps:[],contracts:[],tenant:null};
+    let draggedCard=null,draggedCandidateId=null,currentDetailCandidate=null,currentFilter='all';
+    let chartInstances={};
+    const SL={agent:'人材紹介',indeed:'Indeed',direct:'他媒体',hp:'自社HP',other:'その他'};
+    const SC={agent:'#4f46e5',indeed:'#dc2626',direct:'#f59e0b',hp:'#059669',other:'#8b5cf6'};
+
+    // Toast (A3)
+    function toast(msg,type){var t=document.createElement('div');t.className='toast '+type;t.textContent=msg;document.getElementById('toastContainer').appendChild(t);setTimeout(()=>t.classList.add('show'),10);setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),300);},3000);}
+
+    // Loading button (A2)
+    function btnLoad(btn){btn.classList.add('loading');btn.disabled=true;}
+    function btnDone(btn){btn.classList.remove('loading');btn.disabled=false;}
+
+    // Modal (A4)
+    function openModal(id){document.getElementById(id).classList.add('active');}
+    function closeModal(id){var m=document.getElementById(id);m.classList.remove('active');if(id==='candidateDetailModal')currentDetailCandidate=null;}
+
+    // Retry wrapper (D1)
+    function gasCall(fn,args,onOk,onFail,retries){
+      retries=retries||0;
+      var runner=google.script.run.withSuccessHandler(onOk).withFailureHandler(function(err){
+        if(retries<2){setTimeout(function(){gasCall(fn,args,onOk,onFail,retries+1);},1000);}
+        else{if(onFail)onFail(err);else toast('エラー: '+err.message,'error');}
+      });
+      runner[fn].apply(runner,args);
+    }
+
+    function isDirectCandidate(st){return st!=='agent';}
+    function getNotificationEmail(){return(db.tenant&&db.tenant.notification_email)?db.tenant.notification_email:'';}
+    function resolveEmailTarget(c){if(isDirectCandidate(c.source_type)){return{to:c.email||'',toName:c.name||'候補者',cc:getNotificationEmail(),isDirect:true};}else{return{to:c.agentEmail||'',toName:c.agentName||'エージェント',cc:'',isDirect:false};}}
+    function getCandidateStepInfo(c){var step=db.pipelineSteps.find(function(s){return s.step_id===c.current_step_id;});return{step:step,order:step?Number(step.step_order):0,type:step?step.type:''};}
+    function isDocPass(i){return i.order>=2||i.type==='interview'||i.type==='offer';}
+    function isInterview(i){return i.type==='interview'||i.type==='offer';}
+    function isOffer(i){return i.type==='offer';}
+    function daysSince(d){if(!d)return'';var diff=Math.floor((Date.now()-new Date(d).getTime())/(1000*60*60*24));return diff+'日前';}
+    function escapeHtml(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+
+    // Fetch
+    function fetchData(){return new Promise(function(resolve,reject){google.script.run.withSuccessHandler(function(data){if(data){if(Array.isArray(data.candidates))db.candidates=new Map(data.candidates.map(function(c){return[c.id,c];}));db.jobs=data.jobs||[];db.agents=data.agents||[];db.pipelineSteps=(data.pipelineSteps||[]).sort(function(a,b){return Number(a.step_order)-Number(b.step_order);});db.contracts=data.contracts||[];db.tenant=data.tenant||null;}resolve();}).withFailureHandler(function(err){reject(err);}).getAllData("T-001");});}
+
+    // Filter (B2)
+    function setFilter(f,btn){currentFilter=f;document.querySelectorAll('.filter-btn').forEach(function(b){b.classList.remove('active');});btn.classList.add('active');renderPipeline();}
+
+    // Pipeline
+    function buildPipelineColumns(){
+      var c=document.getElementById('pipelineContainer');c.innerHTML='';
+      var pc=document.createElement('div');pc.className='pipeline-column';
+      pc.innerHTML='<div class="column-header pending">承認待ち<span class="col-count" id="pendingCount">0</span></div><div class="dropzone" data-step-id="__PENDING__" data-step-type="pending"></div>';
+      c.appendChild(pc);
+      db.pipelineSteps.forEach(function(step){var col=document.createElement('div');col.className='pipeline-column';var ng=step.type==='rejection';col.innerHTML='<div class="column-header '+(ng?'ng':'')+'">'+step.step_name+'<span class="col-count">0</span></div><div class="dropzone '+(ng?'ng':'')+'" data-step-id="'+step.step_id+'" data-step-type="'+step.type+'"></div>';c.appendChild(col);});
+      bindDropzoneEvents();
+    }
+
+    function bindDropzoneEvents(){document.querySelectorAll('.dropzone').forEach(function(dz){
+      dz.addEventListener('dragover',function(e){e.preventDefault();e.dataTransfer.dropEffect='move';dz.classList.add('drag-over');});
+      dz.addEventListener('dragleave',function(e){if(e.target===dz)dz.classList.remove('drag-over');});
+      dz.addEventListener('drop',function(e){e.preventDefault();dz.classList.remove('drag-over');if(!draggedCandidateId)return;var newStepId=dz.dataset.stepId;if(newStepId==='__PENDING__')return;var candidate=db.candidates.get(draggedCandidateId);if(!candidate)return;var oldStepId=candidate.current_step_id||"";
+        if(oldStepId==='__PENDING__'){showApproveModal(candidate.id,candidate.name);return;}
+        candidate.current_step_id=newStepId;var step=db.pipelineSteps.find(function(s){return s.step_id===newStepId;});if(step){candidate.status_label=step.step_name;candidate.status=step.step_name;}handleStatusChange(candidate,oldStepId,newStepId);renderPipeline();});
+    });}
+
+    function createCandidateCard(c){
+      var isPending=c.current_step_id==='__PENDING__';var card=document.createElement('div');
+      card.className='candidate-card'+(isPending?' pending-card':' source-'+c.source_type);card.draggable=true;card.dataset.candidateId=c.id||'';
+      var srcTag=SL[c.source_type]||'';var tagClass=c.source_type==='indeed'?'indeed':c.source_type==='direct'?'direct':c.source_type==='hp'?'hp':'';
+      var mailBadge=c.emailCount>0?'<span class="card-mail-badge">✉ '+c.emailCount+'</span>':'';
+      var days=daysSince(c.applied_at);
+      var btns=isPending?'<div class="card-actions"><button class="btn-sm-custom btn-approve" onclick="event.stopPropagation();showApproveModal(\''+c.id+'\',\''+escapeHtml(c.name||'')+'\')">承認</button><button class="btn-sm-custom btn-reject" onclick="event.stopPropagation();rejectCandidateUI(\''+c.id+'\')">却下</button></div>':'';
+      card.innerHTML='<div style="display:flex;justify-content:space-between;align-items:start;"><div><div class="card-name">'+escapeHtml(c.name||'')+''+mailBadge+'</div><div class="card-sub">'+escapeHtml(c.agentName||'')+'</div></div></div><div class="card-meta"><span>'+(c.jobTitle||'未選択')+'</span><span>'+(c.age?c.age+'歳':'')+'</span></div>'+(srcTag?'<span class="card-tag '+tagClass+'">'+srcTag+'</span>':'')+(days?'<div class="card-days">'+days+'</div>':'')+btns;
+      card.addEventListener('dragstart',function(e){draggedCard=e.target.closest('.candidate-card');draggedCandidateId=c.id;draggedCard.classList.add('dragging');e.dataTransfer.effectAllowed='move';});
+      card.addEventListener('dragend',function(){if(draggedCard)draggedCard.classList.remove('dragging');document.querySelectorAll('.dropzone').forEach(function(z){z.classList.remove('drag-over');});draggedCard=null;draggedCandidateId=null;});
+      card.addEventListener('click',function(){if(!draggedCard){var cand=db.candidates.get(c.id);if(cand)showCandidateDetail(cand);}});
+      return card;
+    }
+
+    function renderPipeline(){
+      document.querySelectorAll('.dropzone').forEach(function(z){z.innerHTML='';});
+      var counts={};var pendingTotal=0;
+      db.candidates.forEach(function(c){
+        if(currentFilter!=='all'&&c.source_type!==currentFilter)return;
+        var dz=null;
+        if(c.current_step_id==='__PENDING__'){dz=document.querySelector('.dropzone[data-step-id="__PENDING__"]');}
+        else if(c.current_step_id){dz=document.querySelector('.dropzone[data-step-id="'+c.current_step_id+'"]');}
+        if(!dz&&c.status){var m=db.pipelineSteps.find(function(s){return s.step_name===c.status||s.step_name===c.status_label;});if(m)dz=document.querySelector('.dropzone[data-step-id="'+m.step_id+'"]');}
+        if(dz)dz.appendChild(createCandidateCard(c));
+        var sid=c.current_step_id||'';if(sid)counts[sid]=(counts[sid]||0)+1;if(sid==='__PENDING__')pendingTotal++;
+      });
+      document.querySelectorAll('.pipeline-column').forEach(function(col){var cnt=col.querySelector('.col-count');var sid=col.querySelector('.dropzone').dataset.stepId;cnt.textContent=counts[sid]||0;});
+      var badge=document.getElementById('pendingNavBadge');if(pendingTotal>0){badge.textContent=pendingTotal;badge.style.display='inline';}else{badge.style.display='none';}
+    }
+
+    // Approve modal (A6)
+    function showApproveModal(candidateId,name){
+      document.getElementById('approveCandidateId').value=candidateId;
+      document.getElementById('approveNameDisplay').textContent=name||'-';
+      var sel=document.getElementById('approveJobSelect');sel.innerHTML='<option value="">-- 求人を選択 --</option>';
+      db.jobs.filter(function(j){return(j.status||'公開中')==='公開中';}).forEach(function(j){var o=document.createElement('option');o.value=j.id;o.textContent=j.title;sel.appendChild(o);});
+      openModal('approveModal');
+    }
+    function doApproveWithJob(){
+      var cid=document.getElementById('approveCandidateId').value;
+      var jid=document.getElementById('approveJobSelect').value;
+      if(!jid){toast('求人を選択してください','error');return;}
+      var btn=document.querySelector('#approveModal .btn-primary-custom');btnLoad(btn);
+      gasCall('approveCandidateWithJob',[cid,jid],function(result){
+        btnDone(btn);closeModal('approveModal');
+        var c=db.candidates.get(cid);if(c){c.current_step_id=result.newStepId;c.status_label=result.newStepName;c.status=result.newStepName;c.jobId=jid;c.jobTitle=result.jobTitle||'';}
+        renderPipeline();toast('承認しました','success');
+      },function(err){btnDone(btn);toast('承認に失敗: '+err.message,'error');});
+    }
+    function rejectCandidateUI(cid){if(!confirm('却下しますか？'))return;gasCall('rejectPendingCandidate',[cid],function(){db.candidates.delete(cid);renderPipeline();toast('却下しました','info');});}
+
+    // Status change
+    function handleStatusChange(candidate,oldStepId,newStepId){
+      gasCall('updateStep',[candidate.id,newStepId,oldStepId],function(){toast('ステータスを更新しました','success');},null);
+      var step=db.pipelineSteps.find(function(s){return s.step_id===newStepId;});
+      if(step){var target=resolveEmailTarget(candidate);var tmpl=generateEmailTemplate(candidate,step,target.isDirect);if(tmpl&&target.to)setTimeout(function(){showEmailModalForCandidate(candidate,tmpl,target);},300);}
+    }
+
+    function generateEmailTemplate(c,step,isDirect){
+      if(!c||!step)return null;var n=c.name||'候補者';
+      if(isDirect){switch(step.type){
+        case 'interview':return{subject:'【面接のご案内】'+n+'様',body:n+'様\n\nこのたびはご応募いただき、誠にありがとうございます。\n\n書類選考の結果、面接にお越しいただきたくご連絡いたしました。\n\n【候補日程】\n・\n・\n\nご返信をお待ちしております。'};
+        case 'offer':return{subject:'【内定のご通知】'+n+'様',body:n+'様\n\n厳正なる選考の結果、採用させていただくことといたしました。\n\n今後の手続きについてご連絡いただけますでしょうか。'};
+        case 'rejection':return{subject:'【選考結果のご連絡】'+n+'様',body:n+'様\n\nこのたびはご応募いただきありがとうございました。\n\n誠に残念ながら今回はご期待に沿えない結果となりました。\n\n今後のご活躍をお祈り申し上げます。'};
+        case 'test':return{subject:'【適性検査のご案内】'+n+'様',body:n+'様\n\n選考の一環として適性検査をお願いしたくご連絡いたしました。\n\n詳細は追ってご連絡いたします。'};
+        default:return null;}}
+      else{var a=c.agentName||'エージェント';switch(step.type){
+        case 'interview':return{subject:'【面接ご案内】'+n+'様 — '+step.step_name,body:a+'様\n\nいつもお世話になっております。\n\n'+n+'様について、'+step.step_name+'への進出をお知らせいたします。\n\nご日程の調整をお願いいたします。'};
+        case 'offer':return{subject:'【内定のご連絡】'+n+'様',body:a+'様\n\nいつもお世話になっております。\n\n'+n+'様について、内定をお知らせいたします。\n\nオファー面談の日時調整をお願いいたします。'};
+        case 'rejection':return{subject:'【選考結果のご連絡】'+n+'様',body:a+'様\n\nいつもお世話になっております。\n\n'+n+'様につきまして、今回は次のステップへ進まないこととさせていただきました。'};
+        case 'test':return{subject:'【適性検査のご案内】'+n+'様',body:a+'様\n\n'+n+'様について、適性検査の実施が決定いたしました。'};
+        default:return null;}}
+    }
+
+    function showEmailModalForCandidate(candidate,tmpl,target){
+      document.getElementById('emailModalTitle').textContent=target.isDirect?'求職者へメール送信':'エージェントへメール返信';
+      document.getElementById('emailTo').value=target.to;document.getElementById('emailAgent').textContent=target.toName;
+      document.getElementById('emailSubject').value=tmpl?tmpl.subject:'';document.getElementById('emailBody').value=tmpl?tmpl.body:'';
+      document.getElementById('emailCandidateId').value=candidate.id||'';
+      if(target.cc){document.getElementById('emailCcGroup').style.display='block';document.getElementById('emailCc').textContent=target.cc;}else{document.getElementById('emailCcGroup').style.display='none';}
+      openModal('emailModal');
+      document.getElementById('sendBtn').onclick=function(){
+        var to=document.getElementById('emailTo').value.trim();if(!to){toast('送信先を入力してください','error');return;}
+        var btn=document.getElementById('sendBtn');btnLoad(btn);
+        gasCall('sendEmail',[to,document.getElementById('emailSubject').value,document.getElementById('emailBody').value,document.getElementById('emailCandidateId').value,target.cc||''],
+          function(){btnDone(btn);closeModal('emailModal');toast('メールを送信しました','success');if(currentDetailCandidate)loadEmailThread(currentDetailCandidate.id);},
+          function(err){btnDone(btn);toast('送信エラー: '+err.message,'error');});
+      };
+    }
+
+    // Candidate detail (A5)
+    function showCandidateDetail(c){
+      currentDetailCandidate=c;
+      document.getElementById('detailCandidateId').value=c.id;
+      document.getElementById('detailName').value=c.name||'';
+      document.getElementById('detailAge').value=c.age||'';
+      document.getElementById('detailEmail').value=c.email||'';
+      document.getElementById('detailPhone').value=c.phone||'';
+      document.getElementById('detailSource').textContent=SL[c.source_type]||'-';
+      document.getElementById('detailAgent').textContent=c.agentName||'-';
+      document.getElementById('detailUuid').textContent=c.applicant_uuid||'-';
+      document.getElementById('detailNotes').value='';
+      var js=document.getElementById('detailJob');js.innerHTML='<option value="">未選択</option>';
+      db.jobs.forEach(function(j){var o=document.createElement('option');o.value=j.id;o.textContent=j.title;if(j.id===c.jobId)o.selected=true;js.appendChild(o);});
+      var rc=document.getElementById('detailResumeLinks');rc.innerHTML='';
+      if(c.resumeUrl){c.resumeUrl.split(',').map(function(u){return u.trim();}).filter(function(u){return u;}).forEach(function(u,i){var a=document.createElement('a');a.href=u;a.target='_blank';a.textContent='添付 ('+(i+1)+')';a.style.cssText='display:inline-block;margin-right:8px;color:var(--primary);font-size:13px;';rc.appendChild(a);});}else rc.textContent='なし';
+      document.getElementById('detailOriginalEmail').textContent=c.originalEmail||'';
+      openModal('candidateDetailModal');loadEmailThread(c.id);
+    }
+
+    function saveCandidateDetails(){
+      var cid=document.getElementById('detailCandidateId').value;
+      var details={name:document.getElementById('detailName').value.trim(),age:document.getElementById('detailAge').value,email:document.getElementById('detailEmail').value.trim(),phone:document.getElementById('detailPhone').value.trim(),job_id:document.getElementById('detailJob').value,notes:document.getElementById('detailNotes').value.trim()};
+      var btn=document.querySelector('#candidateDetailModal .btn-primary-custom');btnLoad(btn);
+      gasCall('updateCandidateDetails',[cid,details],function(){btnDone(btn);toast('保存しました','success');fetchData().then(function(){renderPipeline();});},function(err){btnDone(btn);toast('保存失敗: '+err.message,'error');});
+    }
+
+    function loadEmailThread(candidateId){
+      var container=document.getElementById('emailThread');container.innerHTML='<div class="email-empty">読み込み中...</div>';
+      gasCall('getEmailsForCandidate',[candidateId],function(emails){
+        container.innerHTML='';if(!emails||emails.length===0){container.innerHTML='<div class="email-empty">メールのやりとりはありません</div>';return;}
+        emails.forEach(function(em){var bubble=document.createElement('div');bubble.className='email-bubble '+(em.direction==='outbound'?'outbound':'inbound');
+          var date=em.timestamp?new Date(em.timestamp).toLocaleString('ja-JP'):'';var dir=em.direction==='outbound'?'送信':'受信';
+          var bp=(em.body||'').substring(0,200);var fb=em.body||'';var isLong=fb.length>200;
+          bubble.innerHTML='<div class="email-meta">'+dir+' / '+date+'</div><div class="email-subject">'+escapeHtml(em.subject||'(件名なし)')+'</div><div class="email-body-preview">'+escapeHtml(bp)+(isLong?'...':'')+'</div>'+(isLong?'<span class="email-toggle" onclick="toggleEmailBody(this)">全文表示</span>':'');
+          bubble.dataset.fullBody=fb;container.appendChild(bubble);});
+        container.scrollTop=container.scrollHeight;});
+    }
+    function toggleEmailBody(el){var b=el.closest('.email-bubble');var p=b.querySelector('.email-body-preview');if(el.textContent==='全文表示'){p.textContent=b.dataset.fullBody;p.style.maxHeight='none';el.textContent='折りたたむ';}else{p.textContent=b.dataset.fullBody.substring(0,200)+'...';p.style.maxHeight='80px';el.textContent='全文表示';}}
+    function composeFromDetail(){if(!currentDetailCandidate)return;var t=resolveEmailTarget(currentDetailCandidate);if(!t.to){toast('送信先メールアドレスがありません','error');return;}showEmailModalForCandidate(currentDetailCandidate,null,t);}
+    function refreshEmails(){if(currentDetailCandidate)loadEmailThread(currentDetailCandidate.id);}
+    function doDeleteCandidate(){var cid=document.getElementById('detailCandidateId').value;if(!cid||!confirm('削除しますか？'))return;gasCall('deleteCandidate',[cid],function(){closeModal('candidateDetailModal');db.candidates.delete(cid);renderPipeline();toast('削除しました','info');});}
+
+    // Candidate registration
+    function showAddCandidateModal(){var js=document.getElementById('newJob');js.innerHTML='';db.jobs.forEach(function(j){var o=document.createElement('option');o.value=j.id;o.textContent=j.title;js.appendChild(o);});var as=document.getElementById('newAgentSelect');as.innerHTML='';if(db.agents.length>0)db.agents.forEach(function(a){var o=document.createElement('option');o.value=a.id;o.textContent=a.name;as.appendChild(o);});else{var o=document.createElement('option');o.value='';o.textContent='未登録';as.appendChild(o);}document.getElementById('newSourceType').value='agent';document.getElementById('agentSelectGroup').style.display='block';document.getElementById('sourceCompanyGroup').classList.remove('visible');['newName','newAge','newEmail','newPhone','newSourceCompany','newNotes'].forEach(function(id){document.getElementById(id).value='';});openModal('addCandidateModal');}
+    function handleSourceTypeChange(v){var ag=document.getElementById('agentSelectGroup');var cg=document.getElementById('sourceCompanyGroup');var ci=document.getElementById('newSourceCompany');if(v==='agent'){ag.style.display='block';cg.classList.remove('visible');}else{ag.style.display='none';if(v==='indeed'){cg.classList.remove('visible');ci.value='Indeed';}else if(v==='hp'){cg.classList.remove('visible');ci.value='自社HP';}else{cg.classList.add('visible');ci.value='';ci.placeholder=v==='direct'?'媒体名':'流入元';}}}
+    function registerNewCandidate(){var name=document.getElementById('newName').value.trim(),age=document.getElementById('newAge').value,jobId=document.getElementById('newJob').value,st=document.getElementById('newSourceType').value,aid=st==='agent'?document.getElementById('newAgentSelect').value:'',email=document.getElementById('newEmail').value.trim(),phone=document.getElementById('newPhone').value.trim(),notes=document.getElementById('newNotes').value.trim();if(!name||!age||!jobId){toast('候補者名、年齢、求人は必須です','error');return;}if(st==='agent'&&!aid){toast('エージェントを選択してください','error');return;}if(st!=='agent'&&!email){toast('メールアドレスは必須です','error');return;}var sc=document.getElementById('newSourceCompany').value.trim();if(st==='agent'&&!sc){var ag=db.agents.find(function(a){return a.id===aid;});sc=ag?(ag.company_name||ag.name):'';}if(st==='indeed'&&!sc)sc='Indeed';if(st==='hp'&&!sc)sc='自社HP';
+      var btn=document.querySelector('#addCandidateModal .btn-primary-custom');btnLoad(btn);
+      gasCall('addCandidate',[{name:name,age:age,jobId:jobId,agentId:aid,sourceType:st,sourceCompany:sc,email:email,phone:phone,notes:notes}],function(){btnDone(btn);closeModal('addCandidateModal');toast('登録しました','success');fetchData().then(function(){renderPipeline();});},function(err){btnDone(btn);toast('登録失敗: '+err.message,'error');});}
+
+    // Agent, Job, Contract management
+    function registerNewAgent(){var n=document.getElementById('agentName').value.trim(),e=document.getElementById('agentEmail').value.trim();if(!n||!e){toast('名前とメールを入力してください','error');return;}gasCall('addAgent',[n,e],function(){document.getElementById('agentName').value='';document.getElementById('agentEmail').value='';toast('登録しました','success');fetchData().then(function(){renderContractList();});});}
+    function registerNewJob(){var t=document.getElementById('jobTitle').value.trim(),d=document.getElementById('jobDept').value.trim(),tg=document.getElementById('jobTarget').value,u=document.getElementById('jobUrl').value.trim();if(!t||!d||!tg){toast('必須項目を入力してください','error');return;}gasCall('addJob',[t,d,tg,u],function(){['jobTitle','jobDept','jobTarget','jobUrl'].forEach(function(id){document.getElementById(id).value='';});toast('登録しました','success');fetchData().then(function(){renderJobList();});});}
+    function showEditJobModal(id){var j=db.jobs.find(function(x){return x.id===id;});if(!j)return;document.getElementById('editJobId').value=j.id;document.getElementById('editJobTitle').value=j.title||'';document.getElementById('editJobDept').value=j.department||'';document.getElementById('editJobTarget').value=j.target_count||j.target||'';document.getElementById('editJobUrl').value=j.url||'';openModal('editJobModal');}
+    function saveEditedJob(){var id=document.getElementById('editJobId').value,t=document.getElementById('editJobTitle').value.trim(),d=document.getElementById('editJobDept').value.trim(),tg=document.getElementById('editJobTarget').value,u=document.getElementById('editJobUrl').value.trim();if(!id||!t||!d||!tg){toast('必須項目が欠けています','error');return;}var btn=document.querySelector('#editJobModal .btn-primary-custom');btnLoad(btn);gasCall('updateJob',[id,t,d,tg,u],function(){btnDone(btn);closeModal('editJobModal');toast('更新しました','success');fetchData().then(function(){renderJobList();});},function(err){btnDone(btn);toast('更新失敗','error');});}
+    function renderJobList(){var tb=document.getElementById('jobListTable');tb.innerHTML='';if(!db.jobs.length){tb.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--text-secondary);">求人なし</td></tr>';return;}db.jobs.forEach(function(j){var st=j.status||'公開中',isO=st==='公開中';var r=document.createElement('tr');r.innerHTML='<td><strong>'+escapeHtml(j.title||'-')+'</strong></td><td>'+escapeHtml(j.department||'-')+'</td><td>'+(j.target_count||j.target||'-')+'</td><td>'+(j.url?'<a href="'+j.url+'" target="_blank" style="color:var(--primary);">リンク</a>':'-')+'</td><td><span class="status-badge '+(isO?'open':'closed')+'">'+(isO?'公開中':'クローズ')+'</span> <button class="btn-sm-custom" style="background:#f1f5f9;" onclick="showEditJobModal(\''+j.id+'\')">編集</button> <button class="btn-sm-custom" style="background:#f1f5f9;" onclick="toggleJobStatus(\''+j.id+'\','+isO+')">'+(isO?'クローズ':'公開')+'</button> <button class="btn-sm-custom" style="background:#f1f5f9;" onclick="showBulkEmailModal(\''+j.id+'\',\''+(j.title||'').replace(/'/g,"\\'")+'\','+isO+',\''+(j.url||'').replace(/'/g,"\\'")+'\')">一斉通知</button></td>';tb.appendChild(r);});}
+    function toggleJobStatus(id,isO){gasCall('updateJobStatus',[id,isO?'クローズ':'公開中'],function(){fetchData().then(function(){renderJobList();});toast('更新しました','success');});}
+    function renderContractList(){var tb=document.getElementById('contractListTable');tb.innerHTML='';if(!db.agents.length){tb.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--text-secondary);">エージェント未登録</td></tr>';return;}db.agents.forEach(function(a){var ct=db.contracts.find(function(c){return c.agent_id===a.id;});var ft=ct?({percent:'成功報酬',fixed:'固定額',retainer:'リテーナー'}[ct.fee_type]||'-'):'未設定';var fv=ct?(ct.fee_type==='percent'?(ct.fee_rate+'%'):(ct.fee_type==='fixed'?(ct.fee_fixed_amount+'万円'):'-')):'-';var r=document.createElement('tr');r.innerHTML='<td><strong>'+escapeHtml(a.name)+'</strong></td><td>'+ft+'</td><td>'+fv+'</td><td>'+(ct?(ct.payment_terms||'-'):'-')+'</td><td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;">'+(ct?(ct.notes||'-'):'-')+'</td><td><button class="btn-sm-custom btn-approve" onclick="showEditContractModal(\''+a.id+'\')">編集</button></td>';tb.appendChild(r);});}
+    function showEditContractModal(agentId){var agent=db.agents.find(function(a){return a.id===agentId;});if(!agent)return;var ct=db.contracts.find(function(c){return c.agent_id===agentId;});document.getElementById('editContractAgentId').value=agentId;document.getElementById('editContractAgentName').textContent=agent.name;document.getElementById('editContractFeeType').value=ct?(ct.fee_type||'percent'):'percent';document.getElementById('editContractFeeRate').value=ct?(ct.fee_rate||''):'';document.getElementById('editContractFeeFixed').value=ct?(ct.fee_fixed_amount||''):'';document.getElementById('editContractPaymentTerms').value=ct?(ct.payment_terms||''):'';document.getElementById('editContractNotes').value=ct?(ct.notes||''):'';openModal('editContractModal');}
+    function saveContract(){var data={agent_id:document.getElementById('editContractAgentId').value,tenant_id:'T-001',fee_type:document.getElementById('editContractFeeType').value,fee_rate:document.getElementById('editContractFeeRate').value,fee_fixed_amount:document.getElementById('editContractFeeFixed').value,payment_terms:document.getElementById('editContractPaymentTerms').value,notes:document.getElementById('editContractNotes').value};var btn=document.querySelector('#editContractModal .btn-primary-custom');btnLoad(btn);gasCall('updateContract',[data],function(){btnDone(btn);closeModal('editContractModal');toast('保存しました','success');fetchData().then(function(){renderContractList();});},function(err){btnDone(btn);toast('保存失敗','error');});}
+    function saveNotificationEmail(){var email=document.getElementById('notificationEmail').value.trim();if(!email){toast('メールアドレスを入力してください','error');return;}gasCall('updateTenantNotificationEmail',['T-001',email],function(){db.tenant=db.tenant||{};db.tenant.notification_email=email;toast('保存しました','success');},function(err){toast('保存失敗: '+err.message,'error');});}
+
+    // Bulk email
+    function showBulkEmailModal(jobId,jobTitle,isO,jobUrl){var cl=document.getElementById('agentCheckboxList');cl.innerHTML='';db.agents.forEach(function(a){var l=document.createElement('label');l.style.cssText='display:block;margin:4px 0;font-size:13px;';l.innerHTML='<input type="checkbox" class="agent-checkbox" value="'+a.email+'"> '+escapeHtml(a.name);cl.appendChild(l);});document.getElementById('selectAllAgents').checked=false;var us=jobUrl?'\n求人URL: '+jobUrl:'';if(isO){document.getElementById('bulkEmailSubject').value='【求人クローズ】'+jobTitle;document.getElementById('bulkEmailBody').value='各位様\n\n「'+jobTitle+'」をクローズいたしました。'+us+'\n\nよろしくお願いいたします。';}else{document.getElementById('bulkEmailSubject').value='【新規求人】'+jobTitle;document.getElementById('bulkEmailBody').value='各位様\n\n新しい求人をオープンいたしました。\n\n求人名: '+jobTitle+us+'\n\nよろしくお願いいたします。';}var m=document.getElementById('bulkEmailModal');m.dataset.jobId=jobId;m.dataset.newStatus=isO?'クローズ':'公開中';openModal('bulkEmailModal');}
+    function sendBulkNotification(){var m=document.getElementById('bulkEmailModal');var subj=document.getElementById('bulkEmailSubject').value.trim(),body=document.getElementById('bulkEmailBody').value.trim();if(!subj||!body){toast('件名と本文を入力してください','error');return;}var bcc=Array.from(document.querySelectorAll('.agent-checkbox:checked')).map(function(cb){return cb.value;});if(!bcc.length){toast('送信先を選択してください','error');return;}gasCall('updateJobStatus',[m.dataset.jobId,m.dataset.newStatus],function(){gasCall('sendBulkEmail',[bcc,subj,body],function(){closeModal('bulkEmailModal');toast('送信しました','success');fetchData().then(function(){renderJobList();});});});}
+
+    // Routing
+    function navigateTo(page){document.querySelectorAll('section').forEach(function(s){s.classList.remove('active');});document.querySelectorAll('.nav-tab').forEach(function(t){t.classList.remove('active');});
+      if(page==='pipeline'){document.getElementById('pipeline-section').classList.add('active');document.querySelectorAll('.nav-tab')[0].classList.add('active');renderPipeline();}
+      else if(page==='dashboard'){document.getElementById('dashboard-section').classList.add('active');document.querySelectorAll('.nav-tab')[1].classList.add('active');renderDashboard();}
+      else if(page==='master'){document.getElementById('master-section').classList.add('active');document.querySelectorAll('.nav-tab')[2].classList.add('active');renderJobList();renderContractList();if(db.tenant&&db.tenant.notification_email)document.getElementById('notificationEmail').value=db.tenant.notification_email;}}
+
+    // Dashboard (C2 KPIs)
+    function destroyChart(k){if(chartInstances[k]){chartInstances[k].destroy();delete chartInstances[k];}}
+    function renderDashboard(){renderKPIs();renderSourceTypeSection();renderAgentRoiSection();renderAgentPerformance();renderJobSummary();}
+
+    function renderKPIs(){
+      var total=0,pending=0,interviewing=0,offers=0;
+      db.candidates.forEach(function(c){total++;if(c.current_step_id==='__PENDING__')pending++;var info=getCandidateStepInfo(c);if(isInterview(info))interviewing++;if(isOffer(info))offers++;});
+      document.getElementById('kpiRow').innerHTML='<div class="kpi-card"><div class="kpi-label">総候補者</div><div class="kpi-value">'+total+'</div></div><div class="kpi-card"><div class="kpi-label">承認待ち</div><div class="kpi-value" style="color:var(--pending-color);">'+pending+'</div></div><div class="kpi-card"><div class="kpi-label">面接中</div><div class="kpi-value" style="color:var(--primary);">'+interviewing+'</div></div><div class="kpi-card"><div class="kpi-label">内定</div><div class="kpi-value" style="color:var(--success);">'+offers+'</div></div>';
+    }
+
+    function renderSourceTypeSection(){
+      var stats={};Object.keys(SL).forEach(function(k){stats[k]={total:0,docPass:0,interview:0,offer:0};});
+      db.candidates.forEach(function(c){var st=c.source_type||'other';if(!stats[st])stats[st]={total:0,docPass:0,interview:0,offer:0};stats[st].total++;var info=getCandidateStepInfo(c);if(isDocPass(info))stats[st].docPass++;if(isInterview(info))stats[st].interview++;if(isOffer(info))stats[st].offer++;});
+      var tb=document.getElementById('source-type-body');tb.innerHTML='';
+      Object.entries(stats).forEach(function(e){var k=e[0],s=e[1];if(!s.total)return;var dr=((s.docPass/s.total)*100).toFixed(1),or2=((s.offer/s.total)*100).toFixed(1);var r=document.createElement('tr');r.innerHTML='<td><strong>'+(SL[k]||k)+'</strong></td><td class="text-center"><span class="stat-badge neutral">'+s.total+'</span></td><td class="text-center"><span class="stat-badge success">'+s.docPass+'</span></td><td class="text-center"><span class="stat-badge warning">'+s.interview+'</span></td><td class="text-center"><span class="stat-badge success">'+s.offer+'</span></td><td><div class="progress-bar-thin"><div class="bar" style="width:'+dr+'%;background:var(--primary);"></div></div><small>'+dr+'%</small></td><td><div class="progress-bar-thin"><div class="bar" style="width:'+or2+'%;background:var(--success);"></div></div><small>'+or2+'%</small></td>';tb.appendChild(r);});
+      destroyChart('sourceBar');var ak=Object.keys(stats).filter(function(k){return stats[k].total>0;});
+      chartInstances['sourceBar']=new Chart(document.getElementById('sourceTypeBarChart').getContext('2d'),{type:'bar',data:{labels:ak.map(function(k){return SL[k]||k;}),datasets:[{label:'応募',data:ak.map(function(k){return stats[k].total;}),backgroundColor:ak.map(function(k){return(SC[k]||'#999')+'CC';})},{label:'通過',data:ak.map(function(k){return stats[k].docPass;}),backgroundColor:'#059669CC'},{label:'内定',data:ak.map(function(k){return stats[k].offer;}),backgroundColor:'#f59e0bCC'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:12,font:{size:11}}}},scales:{y:{beginAtZero:true,ticks:{stepSize:1}}}}});
+      destroyChart('sourcePie');chartInstances['sourcePie']=new Chart(document.getElementById('sourceTypePieChart').getContext('2d'),{type:'doughnut',data:{labels:ak.map(function(k){return SL[k]||k;}),datasets:[{data:ak.map(function(k){return stats[k].total;}),backgroundColor:ak.map(function(k){return SC[k]||'#999';})}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:12,font:{size:11}}}}}});
+    }
+
+    function renderAgentRoiSection(){
+      var as=new Map();db.candidates.forEach(function(c){if(c.source_type!=='agent'||!c.agentId)return;if(!as.has(c.agentId))as.set(c.agentId,{total:0,offer:0});var s=as.get(c.agentId);s.total++;if(isOffer(getCandidateStepInfo(c)))s.offer++;});
+      var tb=document.getElementById('agent-roi-body');tb.innerHTML='';var rd=[];
+      db.agents.forEach(function(a){var s=as.get(a.id)||{total:0,offer:0};var ct=db.contracts.find(function(c){return c.agent_id===a.id;});var ft=ct?({percent:'成功報酬',fixed:'固定額',retainer:'リテーナー'}[ct.fee_type]||'-'):'未設定';var fv=ct?(ct.fee_type==='percent'?(ct.fee_rate+'%'):(ct.fee_type==='fixed'?(ct.fee_fixed_amount+'万円'):'-')):'-';var or2=s.total>0?((s.offer/s.total)*100).toFixed(1):'0.0';var fn=ct?(Number(ct.fee_rate)||0):0;var cp='-',cc='roi-neutral';if(s.total>0&&fn>0){var sc2=(s.offer/s.total)/(fn/100);if(sc2>=1){cp='★★★';cc='roi-positive';}else if(sc2>=.5){cp='★★';cc='roi-neutral';}else{cp='★';cc='roi-negative';}}rd.push({name:a.name,total:s.total,offer:s.offer,feeRate:fn});var r=document.createElement('tr');r.innerHTML='<td><strong>'+escapeHtml(a.name)+'</strong></td><td class="text-center"><span class="stat-badge neutral">'+s.total+'</span></td><td class="text-center"><span class="stat-badge success">'+s.offer+'</span></td><td>'+or2+'%</td><td>'+fv+'</td><td>'+ft+'</td><td><span class="'+cc+'">'+cp+'</span></td>';tb.appendChild(r);});
+      destroyChart('agentRoi');if(rd.length>0){chartInstances['agentRoi']=new Chart(document.getElementById('agentRoiChart').getContext('2d'),{type:'bar',data:{labels:rd.map(function(d){return d.name;}),datasets:[{label:'推薦',data:rd.map(function(d){return d.total;}),backgroundColor:'#4f46e5CC',yAxisID:'y'},{label:'内定',data:rd.map(function(d){return d.offer;}),backgroundColor:'#059669CC',yAxisID:'y'},{label:'手数料率(%)',data:rd.map(function(d){return d.feeRate;}),type:'line',borderColor:'#dc2626',backgroundColor:'#dc262633',yAxisID:'y1',tension:.3,pointRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:12,font:{size:11}}}},scales:{y:{beginAtZero:true,position:'left',ticks:{stepSize:1}},y1:{beginAtZero:true,position:'right',grid:{drawOnChartArea:false}}}}});}
+    }
+
+    function renderAgentPerformance(){var as={};db.candidates.forEach(function(c){var aid=c.agentId||'unknown';if(!as[aid])as[aid]={agentName:c.agentName||aid,total:0,docPass:0,interview:0,offer:0};var s=as[aid];s.total++;var info=getCandidateStepInfo(c);if(isDocPass(info))s.docPass++;if(isInterview(info))s.interview++;if(isOffer(info))s.offer++;});var tb=document.getElementById('agent-performance-body');tb.innerHTML='';Object.values(as).forEach(function(a){var dr=a.total>0?((a.docPass/a.total)*100).toFixed(1):0,ir=a.interview>0?((a.offer/a.interview)*100).toFixed(1):0;var r=document.createElement('tr');r.innerHTML='<td><strong>'+escapeHtml(a.agentName)+'</strong></td><td class="text-center"><span class="stat-badge neutral">'+a.total+'</span></td><td class="text-center"><span class="stat-badge success">'+a.docPass+'</span></td><td class="text-center"><span class="stat-badge warning">'+a.interview+'</span></td><td class="text-center"><span class="stat-badge success">'+a.offer+'</span></td><td><div class="progress-bar-thin"><div class="bar" style="width:'+dr+'%;background:var(--primary);"></div></div><small>'+dr+'%</small></td><td><div class="progress-bar-thin"><div class="bar" style="width:'+ir+'%;background:var(--success);"></div></div><small>'+ir+'%</small></td>';tb.appendChild(r);});}
+
+    function renderJobSummary(){var js={};db.jobs.forEach(function(j){js[j.id]={jobTitle:j.title,department:j.department,total:0,docPass:0,interview:0,offer:0};});db.candidates.forEach(function(c){var jid=c.jobId||'';if(!js[jid])return;var s=js[jid];s.total++;var info=getCandidateStepInfo(c);if(isDocPass(info))s.docPass++;if(isInterview(info))s.interview++;if(isOffer(info))s.offer++;});var tb=document.getElementById('job-summary-body');tb.innerHTML='';Object.values(js).forEach(function(j){if(!j.total)return;var rt=((j.offer/j.total)*100).toFixed(1);var r=document.createElement('tr');r.innerHTML='<td><strong>'+escapeHtml(j.jobTitle)+'</strong></td><td>'+escapeHtml(j.department)+'</td><td class="text-center"><span class="stat-badge neutral">'+j.total+'</span></td><td class="text-center"><span class="stat-badge success">'+j.docPass+'</span></td><td class="text-center"><span class="stat-badge warning">'+j.interview+'</span></td><td class="text-center"><span class="stat-badge success">'+j.offer+'</span></td><td><div class="progress-bar-thin"><div class="bar" style="width:'+rt+'%;background:var(--success);"></div></div><small>'+rt+'%</small></td>';tb.appendChild(r);});}
+
+    // Init
+    fetchData().then(function(){buildPipelineColumns();renderPipeline();renderJobList();renderContractList();if(db.tenant&&db.tenant.notification_email)document.getElementById('notificationEmail').value=db.tenant.notification_email;document.getElementById('loadingOverlay').style.display='none';}).catch(function(err){document.getElementById('loadingOverlay').innerHTML='<span style="color:var(--danger);">エラーが発生しました。再読み込みしてください。</span>';});
+  </script>
+</body>
+</html>
